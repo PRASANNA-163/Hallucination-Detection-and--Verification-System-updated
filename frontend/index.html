@@ -1,0 +1,432 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hallucination Detection &amp; Verification System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300..600&family=Manrope:wght@400..700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<style>
+:root{--night:#0a0c1f;--deep:#11142e;--ink:#eceefe;--mist:#9aa1c9;--iris:#8f8cff;--frost:#78dcff;--ok:#4fe3c1;--bad:#ff6b88;--warn:#ffc266;
+--edge:rgba(160,170,255,.14);--glass:rgba(17,20,46,.62);--serif:"Fraunces",Georgia,"Times New Roman",serif;--sans:"Manrope","Segoe UI",system-ui,sans-serif}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--night);color:var(--ink);font:16px/1.65 var(--sans);display:flex;min-height:100vh;overflow-x:hidden}
+:focus-visible{outline:2px solid var(--frost);outline-offset:3px;border-radius:6px}
+#bg{position:fixed;inset:0;z-index:0;pointer-events:none}
+.aurora{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.aurora i{position:absolute;border-radius:50%;filter:blur(90px);opacity:.34;animation:drift 38s ease-in-out infinite alternate}
+.aurora i:nth-child(1){width:55vw;height:55vw;left:-12vw;top:-18vw;background:radial-gradient(circle,#5b57e8,transparent 68%)}
+.aurora i:nth-child(2){width:48vw;height:48vw;right:-14vw;bottom:-16vw;background:radial-gradient(circle,#1fa7d6,transparent 68%);animation-duration:46s;animation-direction:alternate-reverse}
+@keyframes drift{to{transform:translate(7vw,5vw) scale(1.12)}}
+.side{position:sticky;top:0;height:100vh;width:252px;flex:none;z-index:2;padding:26px 16px;display:flex;flex-direction:column;gap:6px;background:linear-gradient(180deg,rgba(10,12,31,.82),rgba(10,12,31,.55));border-right:1px solid var(--edge);backdrop-filter:blur(16px)}
+.brand{display:flex;gap:12px;align-items:center;padding:0 8px 24px}
+.logo{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:linear-gradient(140deg,var(--iris),var(--frost));color:#07102a;flex:none;box-shadow:0 8px 28px rgba(120,130,255,.4)}
+.brand b{display:block;font:500 19px/1.1 var(--serif)}.brand em{display:block;font-style:normal;font-size:12.5px;color:var(--mist);margin-top:3px;line-height:1.25}
+nav a{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:12px;color:var(--mist);text-decoration:none;cursor:pointer;font-weight:500;transition:background .2s,color .2s}
+nav a:hover{color:var(--ink);background:rgba(143,140,255,.08)}
+nav a.on{color:var(--ink);background:linear-gradient(90deg,rgba(143,140,255,.22),rgba(120,220,255,.07));box-shadow:inset 2px 0 0 var(--iris)}
+.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.sstat{margin-top:auto;display:flex;align-items:center;gap:10px;padding:12px;border-radius:12px;border:1px solid var(--edge);font-size:14px;color:var(--mist)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--warn);flex:none}.dot.ok{background:var(--ok);box-shadow:0 0 12px var(--ok)}.dot.bad{background:var(--bad)}.dot.wait{animation:pulse 1.4s infinite}
+@keyframes pulse{50%{opacity:.3}}
+main{flex:1;min-width:0;position:relative;z-index:1;padding:36px clamp(18px,4vw,56px) 70px;max-width:1120px}
+h1{font:350 clamp(32px,4.4vw,54px)/1.08 var(--serif);letter-spacing:-.015em;margin:0 0 16px}
+h2{font:400 clamp(26px,3vw,34px)/1.15 var(--serif);margin:0 0 6px;letter-spacing:-.01em}
+h3{font:500 20px/1.25 var(--serif);margin:0 0 12px}
+.sub{color:var(--mist);margin:0 0 26px;max-width:62ch}.lead{color:#c3c8e8;font-size:18px;max-width:54ch;margin:0 0 26px}
+.sec{display:none}.sec.on{display:block}
+.btn{font:600 15px var(--sans);color:#07102a;border:0;border-radius:12px;padding:12px 22px;cursor:pointer;background:linear-gradient(135deg,var(--iris),var(--frost));box-shadow:0 8px 26px rgba(110,130,255,.32);transition:transform .15s,box-shadow .2s}
+.btn:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 12px 32px rgba(110,130,255,.45)}.btn:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+.btn.ghost{background:rgba(143,140,255,.1);color:var(--ink);box-shadow:inset 0 0 0 1px var(--edge)}.btn.ghost:hover:not(:disabled){background:rgba(143,140,255,.2)}
+.btn.dan{background:transparent;color:var(--bad);box-shadow:inset 0 0 0 1px rgba(255,107,136,.5)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.panel{background:var(--glass);border:1px solid var(--edge);border-radius:20px;padding:22px;backdrop-filter:blur(14px);box-shadow:0 18px 50px rgba(0,0,0,.28)}
+.err{border-color:rgba(255,107,136,.55);color:#ffb3c2}
+label.f{display:block;margin:20px 0 7px;font-weight:600;font-size:15px}
+textarea,input[type=text]{width:100%;background:rgba(8,10,28,.65);border:1px solid var(--edge);color:var(--ink);border-radius:14px;padding:13px 15px;font:inherit;transition:border-color .2s,box-shadow .2s}
+textarea:focus,input[type=text]:focus{outline:none;border-color:var(--iris);box-shadow:0 0 0 4px rgba(143,140,255,.18)}
+textarea{resize:vertical;line-height:1.6}
+.invalid{border-color:var(--bad)!important;box-shadow:0 0 0 4px rgba(255,107,136,.18)!important}
+.sw{display:flex;align-items:center;gap:12px;margin:20px 0 4px;cursor:pointer;color:#c3c8e8}.sw input{position:absolute;opacity:0}
+.sw i{width:44px;height:25px;border-radius:99px;background:rgba(160,170,255,.18);position:relative;transition:background .2s;flex:none}
+.sw i:after{content:"";position:absolute;left:3px;top:3px;width:19px;height:19px;border-radius:50%;background:#fff;transition:transform .2s}
+.sw input:checked+i{background:linear-gradient(135deg,var(--iris),var(--frost))}.sw input:checked+i:after{transform:translateX(19px)}
+.sw input:focus-visible+i{outline:2px solid var(--frost);outline-offset:3px}
+.banner{display:none;margin-bottom:22px;padding:14px 18px;border-radius:16px;background:rgba(36,52,120,.5);border:1px solid rgba(120,220,255,.35);backdrop-filter:blur(12px)}
+.banner.bad{background:rgba(110,24,48,.5);border-color:rgba(255,107,136,.55)}
+.spin{display:inline-block;width:13px;height:13px;border:2px solid var(--frost);border-top-color:transparent;border-radius:50%;animation:s 1s linear infinite;margin-right:10px;vertical-align:-2px}@keyframes s{to{transform:rotate(360deg)}}
+.hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:44px;align-items:center;min-height:430px}
+.status{margin-top:26px;font-size:14.5px;color:var(--mist);display:flex;gap:10px;align-items:flex-start}
+.lens{margin:0;padding:34px 30px 24px;border-radius:26px;background:linear-gradient(160deg,rgba(26,30,72,.75),rgba(12,14,36,.7));border:1px solid var(--edge);box-shadow:0 30px 80px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.07)}
+.lens p{position:relative;font:350 clamp(20px,2.1vw,26px)/1.6 var(--serif);margin:0 0 22px}
+.lens mark{background:transparent;color:inherit;border-radius:6px;padding:1px 3px;animation:flag 9s infinite}
+@keyframes flag{0%,34%{background:transparent;box-shadow:none}44%,90%{background:rgba(255,107,136,.2);box-shadow:0 2px 0 var(--bad)}100%{background:transparent;box-shadow:none}}
+.beam{position:absolute;top:-6px;bottom:-6px;left:0;width:2px;border-radius:2px;background:linear-gradient(180deg,transparent,var(--frost),transparent);box-shadow:0 0 22px 5px rgba(120,220,255,.5);animation:sweep 9s ease-in-out infinite}
+@keyframes sweep{0%{left:0;opacity:0}6%{opacity:1}56%{left:100%;opacity:1}62%,100%{left:100%;opacity:0}}
+.lens .tags{display:flex;gap:10px;flex-wrap:wrap;font-size:13.5px}.lens figcaption{margin-top:16px;font-size:13px;color:var(--mist)}
+.chip{display:inline-flex;align-items:center;gap:7px;padding:3px 11px;border-radius:99px;font-size:13px;font-weight:600;white-space:nowrap}
+.chip:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.k-SUPPORTED{--c:var(--ok)}.k-CONTRADICTED{--c:var(--bad)}.k-INS{--c:var(--warn)}
+.chip.k-SUPPORTED,.chip.k-CONTRADICTED,.chip.k-INS,.chip.c{color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}
+.flow{display:flex;margin:38px 0 40px;position:relative}
+.flow:before{content:"";position:absolute;left:11px;right:11px;top:11px;height:2px;background:linear-gradient(90deg,var(--iris),var(--frost),var(--ok));opacity:.45}
+.flow div{flex:1;position:relative;padding-top:34px;font-size:14.5px;color:var(--mist);padding-right:12px}.flow b{display:block;color:var(--ink);font-weight:600}
+.flow div:before{content:"";position:absolute;left:3px;top:3px;width:17px;height:17px;border-radius:50%;background:var(--night);border:2px solid var(--iris);box-shadow:0 0 14px rgba(143,140,255,.7)}
+.flow div:last-child:before{border-color:var(--ok);box-shadow:0 0 14px rgba(79,227,193,.7)}
+.recent{display:grid;gap:10px}.hit{display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:space-between;padding:15px 18px;border-radius:16px;background:var(--glass);border:1px solid var(--edge)}
+.hit b{font-weight:600;display:block}.hit small{color:var(--mist);font-size:13.5px}.hit .row{margin:0}.hit .btn{padding:8px 16px;font-size:14px}
+.empty{color:var(--mist);padding:26px;border:1px dashed rgba(160,170,255,.28);border-radius:18px}
+.note{color:var(--mist);font-size:14.5px;min-height:22px;margin-top:10px}
+.band{display:grid;grid-template-columns:auto 1fr;gap:30px;align-items:center;margin-top:26px;padding:26px 28px;border-radius:24px;background:linear-gradient(135deg,color-mix(in srgb,var(--c) 14%,rgba(17,20,46,.8)),rgba(17,20,46,.65));border:1px solid color-mix(in srgb,var(--c) 40%,transparent);box-shadow:0 22px 60px rgba(0,0,0,.3)}
+.band.Low{--c:var(--ok)}.band.Medium{--c:var(--warn)}.band.High{--c:var(--bad)}
+.lvl small{display:block;color:var(--mist);font-size:14px}.lvl strong{display:block;font:400 46px/1.1 var(--serif);color:var(--c);margin:2px 0 12px}
+.meter{display:flex;gap:6px}.meter i{width:46px;height:7px;border-radius:99px;background:rgba(255,255,255,.1)}.meter i.on{background:var(--c);box-shadow:0 0 14px var(--c)}
+.cnts{display:flex;gap:26px;flex-wrap:wrap;margin-bottom:8px}.cnts div{font-size:14px;color:var(--mist)}.cnts b{display:block;font:400 34px/1.1 var(--serif);color:var(--c)}
+.check{margin:10px 0 0;padding-left:18px;color:#d6d9f2;font-size:15px}.band .fine{color:var(--mist);font-size:13.5px;margin-top:10px}
+.blk{margin-top:30px}
+.ans{font:350 21px/1.75 var(--serif);padding:22px 24px;border-radius:18px;background:rgba(8,10,28,.55);border:1px solid var(--edge)}
+mark{background:rgba(255,107,136,.2);box-shadow:0 2px 0 var(--bad);color:inherit;border-radius:5px;padding:1px 3px}
+.rail{position:relative;padding-left:26px}.rail:before{content:"";position:absolute;left:7px;top:8px;bottom:8px;width:2px;background:linear-gradient(180deg,var(--iris),transparent);opacity:.5}
+.claim{position:relative;padding:4px 0 22px}.claim:before{content:"";position:absolute;left:-26px;top:9px;width:16px;height:16px;border-radius:50%;background:var(--night);border:3px solid var(--c);box-shadow:0 0 14px var(--c)}
+.claim p{margin:8px 0 0;font-size:17px}.claim blockquote{margin:10px 0 0;padding:10px 14px;border-left:3px solid color-mix(in srgb,var(--c) 70%,transparent);background:rgba(8,10,28,.5);border-radius:0 12px 12px 0;color:#c3c8e8;font-size:14.5px}
+.claim blockquote a{display:block;margin-top:6px}.flag{font-size:13px;color:var(--bad);margin-left:8px;font-weight:600}
+a{color:var(--frost);text-underline-offset:3px}
+.pills{display:flex;flex-wrap:wrap;gap:8px}.pills a{padding:6px 14px;border-radius:99px;background:rgba(120,220,255,.09);border:1px solid rgba(120,220,255,.25);text-decoration:none;font-size:14px}.pills a:hover{background:rgba(120,220,255,.2)}
+details.lim{margin-top:26px;color:var(--mist);font-size:14.5px}details.lim summary{cursor:pointer;color:var(--ink);font-weight:600}details.lim p{margin:8px 0 0}
+.scan{margin-top:26px;padding:26px;border-radius:20px;background:var(--glass);border:1px solid var(--edge);overflow:hidden;position:relative}
+.scan:after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,transparent,var(--frost),var(--iris),transparent);background-size:50% 100%;background-repeat:no-repeat;animation:bar 1.4s linear infinite}
+@keyframes bar{from{background-position:-60% 0}to{background-position:160% 0}}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-bottom:18px}.tiles div{padding:18px 20px;border-radius:18px;background:var(--glass);border:1px solid var(--edge);color:var(--mist);font-size:14px}.tiles b{display:block;font:400 36px/1.1 var(--serif);color:var(--ink)}
+table{width:100%;border-collapse:collapse}td,th{padding:10px 8px;border-bottom:1px solid var(--edge);text-align:left}th{color:var(--mist);font-weight:600;font-size:14px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}.cols .panel p{margin:0;color:#c3c8e8}
+.duelgrid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.duelcol{padding:22px;border-radius:22px;background:var(--glass);border:1px solid var(--edge);min-width:0}.duelcol.win{border-color:rgba(79,227,193,.6);box-shadow:0 0 44px rgba(79,227,193,.14)}
+.big{font:400 52px/1 var(--serif);margin:16px 0 6px}.big small{display:block;font:400 14px var(--sans);color:var(--mist);margin-top:6px}
+@media(max-width:900px){.duelgrid{grid-template-columns:1fr}.hero{grid-template-columns:1fr;gap:26px;min-height:0}.band{grid-template-columns:1fr}}
+@media(max-width:760px){body{flex-direction:column}.side{position:fixed;top:auto;bottom:0;left:0;right:0;width:auto;height:auto;flex-direction:row;padding:8px 10px;border:0;border-top:1px solid var(--edge);justify-content:space-around}
+ .brand,.sstat,nav a span{display:none}.side nav{display:flex;width:100%;justify-content:space-around}nav a{padding:12px 14px}main{padding-bottom:100px}.flow{flex-direction:column;gap:18px}.flow:before{display:none}}
+
+.acct{display:flex;align-items:center;gap:10px;padding:10px;border-radius:14px;border:1px solid var(--edge);margin-top:auto;cursor:pointer;background:rgba(143,140,255,.07);transition:background .2s}.acct:hover{background:rgba(143,140,255,.16)}.sstat{margin-top:8px}
+.acct b{display:block;font-size:14px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px}.acct small{color:var(--mist);font-size:12.5px}
+.av{width:36px;height:36px;border-radius:50%;background:linear-gradient(140deg,var(--iris),var(--frost));color:#07102a;display:grid;place-items:center;font-weight:700;flex:none;overflow:hidden}.av img{width:100%;height:100%;object-fit:cover}
+.authwrap{display:grid;grid-template-columns:1fr 1fr;border-radius:28px;overflow:hidden;border:1px solid var(--edge);box-shadow:0 30px 90px rgba(0,0,0,.45);min-height:580px}
+.authart{position:relative;padding:46px 40px;background:linear-gradient(155deg,#2b3190,#12163a 55%,#0e3347);overflow:hidden}.authart h2{font-size:36px;margin-bottom:12px}
+.authart ul{list-style:none;padding:0;margin:28px 0 0;display:grid;gap:14px;color:#d6d9f2;position:relative;z-index:1}
+.authart li:before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 12px var(--ok);margin-right:12px}
+.orb{position:absolute;width:360px;height:360px;right:-120px;bottom:-120px;border-radius:50%;background:radial-gradient(circle at 35% 35%,rgba(120,220,255,.6),rgba(143,140,255,.28) 55%,transparent 70%);filter:blur(6px);animation:float 9s ease-in-out infinite alternate}
+@keyframes float{to{transform:translate(-34px,-26px) scale(1.1)}}
+.authcard{padding:40px;background:rgba(10,12,31,.84);backdrop-filter:blur(16px);display:flex;flex-direction:column;gap:14px;justify-content:center}
+.tabs{display:flex;gap:6px;padding:5px;border-radius:14px;background:rgba(143,140,255,.1)}
+.tab{flex:1;padding:10px;border:0;border-radius:10px;background:transparent;color:var(--mist);font:600 15px var(--sans);cursor:pointer;transition:background .2s,color .2s}.tab.on{background:linear-gradient(135deg,var(--iris),var(--frost));color:#07102a}
+.gbtn{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;padding:12px;border-radius:12px;border:1px solid var(--edge);background:#fff;color:#1f1f1f;font:600 15px var(--sans);cursor:pointer;transition:transform .15s,box-shadow .2s}.gbtn:hover{transform:translateY(-1px);box-shadow:0 10px 28px rgba(255,255,255,.14)}
+.or{display:flex;align-items:center;gap:12px;color:var(--mist);font-size:13.5px}.or:before,.or:after{content:"";flex:1;height:1px;background:var(--edge)}
+.pw{position:relative}.pw input{padding-right:70px}.pw .eye{position:absolute;right:6px;top:7px;padding:6px 12px;background:transparent;border:0;color:var(--mist);font:600 13px var(--sans);cursor:pointer}
+.amsg{min-height:22px;font-size:14.5px}.amsg.err{color:#ffb3c2}.amsg.ok{color:var(--ok)}
+.linkb{background:none;border:0;color:var(--frost);cursor:pointer;padding:0;font:inherit;text-decoration:underline;text-underline-offset:3px}
+code{background:rgba(143,140,255,.14);padding:1px 7px;border-radius:6px;font-size:.92em}
+.statrow{display:flex;gap:26px;align-items:center;flex-wrap:wrap}
+.ringbox{position:relative;width:136px;height:136px;flex:none}.ring{width:100%;height:100%;transform:rotate(-90deg)}
+.rt{fill:none;stroke:rgba(255,255,255,.1);stroke-width:9}.rv{fill:none;stroke:var(--c);stroke-width:9;stroke-linecap:round;stroke-dasharray:327;stroke-dashoffset:327;transition:stroke-dashoffset 1.5s cubic-bezier(.2,.8,.2,1);filter:drop-shadow(0 0 7px var(--c))}
+.rnum{position:absolute;inset:0;display:grid;place-content:center;text-align:center}.rnum b{font:400 32px/1 var(--serif)}.rnum small{font-size:11.5px;color:var(--mist);max-width:84px;line-height:1.25;margin-top:4px}
+.ans mark{animation:markIn .8s both;animation-delay:calc(var(--i,0)*.35s + .5s)}
+@keyframes markIn{from{background:transparent;box-shadow:none}to{background:rgba(255,107,136,.2);box-shadow:0 2px 0 var(--bad)}}
+.gsvg{width:100%;height:auto;display:block}.gbox{fill:rgba(8,10,28,.78);stroke:var(--c);stroke-width:1.4}.gs .gbox{fill:rgba(120,220,255,.08);stroke:rgba(120,220,255,.45)}
+.gc text,.gs text{fill:var(--ink);font:500 13px var(--sans)}.ge{fill:none;stroke:var(--c);stroke-width:2.2;opacity:.9;transition:opacity .2s}.ge.dim{opacity:.1}
+.panel,.duelcol,.hit{position:relative}
+.panel:before,.duelcol:before,.hit:before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .3s;background:radial-gradient(280px circle at var(--mx,50%) var(--my,50%),rgba(143,140,255,.15),transparent 62%)}
+.panel:hover:before,.duelcol:hover:before,.hit:hover:before{opacity:1}
+@media(max-width:860px){.authwrap{grid-template-columns:1fr}.authart{display:none}.authcard{padding:26px}}
+@media(max-width:760px){.acct{display:none}}
+@media print{body{background:#fff!important;color:#111!important;display:block}#bg,.aurora,.side,.btn,.banner,.sw,.row .btn,#livebtn,.tabs{display:none!important}main{max-width:none;padding:0}
+ .sec{display:none!important}.sec.on{display:block!important}.panel,.band,.ans,.duelcol,.claim blockquote,.hit,.empty{background:#fff!important;color:#111!important;border-color:#bbb!important;box-shadow:none!important;backdrop-filter:none!important}
+ h1,h2,h3,.lvl strong,.big,.cnts b,.rnum b{color:#111!important}.sub,.fine,small,.rnum small,.lvl small{color:#444!important}a{color:#0645ad!important}mark{background:#ffd9df!important;box-shadow:0 2px 0 #c0273f!important}.gbox{fill:#fff;stroke:#555}.gc text,.gs text{fill:#111}.ringbox{display:none}}
+
+body.locked .side,body.locked .banner{display:none!important}
+body.locked main{max-width:1100px;margin:0 auto;padding-top:28px}
+.authbrand{display:flex;align-items:center;gap:14px;margin:0 0 22px}.authbrand b{display:block;font:500 22px/1.1 var(--serif)}.authbrand em{display:block;font-style:normal;color:var(--mist);font-size:14px;margin-top:3px}
+.parts{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:7px;font-size:14.5px;color:#c3c8e8}.parts .chip{font-size:12px;padding:1px 9px;margin-right:6px}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+</style></head><body class=locked>
+<div class=aurora><i></i><i></i></div><canvas id=bg aria-hidden=true></canvas>
+<svg width=0 height=0 style="position:absolute" aria-hidden=true><defs>
+<symbol id=i-ov viewBox="0 0 24 24"><rect x=3 y=3 width=7 height=9 rx=1.5 /><rect x=14 y=3 width=7 height=5 rx=1.5 /><rect x=14 y=12 width=7 height=9 rx=1.5 /><rect x=3 y=16 width=7 height=5 rx=1.5 /></symbol>
+<symbol id=i-ex viewBox="0 0 24 24"><circle cx=11 cy=11 r=7 /><path d="m21 21-4.3-4.3M8.5 11l2 2 3.5-4" /></symbol>
+<symbol id=i-aq viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.5 8.5 0 0 1-3.8-.9L3 21l1.9-5.2A8.4 8.4 0 1 1 21 11.5Z" /></symbol>
+<symbol id=i-hi viewBox="0 0 24 24"><circle cx=12 cy=12 r=9 /><path d="M12 7v5l3 2" /></symbol>
+<symbol id=i-du viewBox="0 0 24 24"><path d="M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4" /></symbol>
+<symbol id=i-me viewBox="0 0 24 24"><path d="M2 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H2zM22 4h-7a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h8z" /></symbol>
+<symbol id=i-us viewBox="0 0 24 24"><circle cx=12 cy=8 r=4 /><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" /></symbol>
+</defs></svg>
+<aside class=side>
+ <div class=brand><span class=logo><svg class=i viewBox="0 0 24 24" style="width:24px;height:24px;stroke-width:2"><path d="M12 3 4 6v6c0 4.5 3.2 8 8 9 4.8-1 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg></span><span><b>Hallucination</b><em>Detection &amp; Verification System</em></span></div>
+ <nav>
+  <a data-t=ov title="Overview"><svg class=i><use href="#i-ov"/></svg><span>Overview</span></a>
+  <a data-t=ex title="Explore and verify"><svg class=i><use href="#i-ex"/></svg><span>Explore &amp; Verify</span></a>
+  <a data-t=aq title="Ask a question"><svg class=i><use href="#i-aq"/></svg><span>Ask a Question</span></a>
+  <a data-t=hi title="History"><svg class=i><use href="#i-hi"/></svg><span>History</span></a>
+  <a data-t=du title="Answer Duel"><svg class=i><use href="#i-du"/></svg><span>Answer Duel</span></a>
+  <a data-t=me title="Methodology"><svg class=i><use href="#i-me"/></svg><span>Methodology</span></a>
+  <a data-t=au title="Account"><svg class=i><use href="#i-us"/></svg><span>Account</span></a>
+ </nav>
+ <div id=acct class=acct onclick="go('au')"></div>
+ <div class=sstat><span id=dot class="dot wait"></span><span id=dtxt>Starting up</span></div>
+</aside>
+<main>
+<div id=banner class=banner role=status></div>
+
+<section id=ov class=sec>
+ <div class=hero>
+  <div>
+   <h1>Hallucination Detection &amp; Verification System</h1>
+   <p class=lead>Paste an AI answer. The system marks the parts its source does not support, then checks every claim against Wikipedia and shows the evidence it found.</p>
+   <div class=row><button class=btn onclick="go('ex')">Verify an answer</button><button class="btn ghost" onclick="go('aq')">Ask a question</button></div>
+   <div class=status id=status>Checking system status</div>
+  </div>
+  <figure class=lens>
+   <p>The Eiffel Tower was completed in 1889. It was <mark>designed by Leonardo da Vinci and is 500 metres tall</mark>.<span class=beam></span></p>
+   <div class=tags><span class="chip k-SUPPORTED">First sentence matches the source</span><span class="chip k-CONTRADICTED">Second sentence is unsupported</span></div>
+   <figcaption>Illustration of how a flagged span appears in your results.</figcaption>
+  </figure>
+ </div>
+ <div class=flow><div><b>AI answer</b>You paste it in</div><div><b>Detector</b>Marks unsupported spans</div><div><b>Evidence</b>Looks up every named entity</div><div><b>Verifier</b>Judges each claim</div><div><b>Report</b>Review level and sources</div></div>
+ <h3>Recent analyses</h3><div id=recent class=recent></div>
+</section>
+
+<section id=ex class=sec>
+ <h2>Explore &amp; Verify</h2><p class=sub>Paste an AI answer, add reference text if you have it, and let the system check it against Wikipedia.</p>
+ <div class=row><button class="btn ghost" onclick="example('curated')">Random example</button><button id=livebtn class="btn ghost" onclick="example('live')">Live Wikipedia example</button></div><div class=note id=exnote></div>
+ <div class=panel>
+  <label class=f for=q style="margin-top:0">Question</label><input type=text id=q placeholder="What did you ask the AI?">
+  <label class=f for=c>Reference text, optional</label><textarea id=c rows=3 placeholder="Paste a source passage the answer should be based on"></textarea>
+  <label class=f for=a>AI-generated answer</label><textarea id=a rows=5 placeholder="Paste the answer you want to check"></textarea>
+  <label class=sw><input type=checkbox id=us checked><i></i><span>Check claims against Wikipedia</span></label>
+  <button id=run class=btn onclick="analyze()" disabled style="margin-top:20px">Starting up</button><span class=note style="display:inline-block;margin:0 0 0 14px">or press Ctrl+Enter</span>
+ </div>
+ <div id=res></div>
+</section>
+
+<section id=aq class=sec>
+ <h2>Ask a Question</h2><p class=sub>Searches Wikipedia and returns the most relevant sentences. This is an extractive summary, not an AI-written answer.</p>
+ <div class=panel><div class=row style="flex-wrap:nowrap"><input type=text id=aqq placeholder="Who discovered penicillin?" onkeydown="if(event.key==='Enter')ask()"><button class=btn onclick="ask()">Search</button></div></div>
+ <div id=ares></div>
+</section>
+
+<section id=hi class=sec><h2>History</h2><p class=sub>Every analysis is saved here so you can reopen or delete it.</p><div id=hnote class=note></div><div id=hres></div></section>
+
+<section id=du class=sec>
+ <h2>Answer Duel</h2><p class=sub>Paste two answers to the same question, for example from two different chatbots. Both are checked against the same evidence, so the comparison is fair.</p>
+ <div class=row><button class="btn ghost" onclick="duelExample()">Load example duel</button></div>
+ <div class=panel style="margin-top:16px">
+  <label class=f for=dq style="margin-top:0">Question both chatbots answered</label><input type=text id=dq placeholder="What did you ask?">
+  <div class=duelgrid style="margin-top:6px">
+   <div><label class=f for=dla>Name of the first answer</label><input type=text id=dla value="Answer A" maxlength=40><label class=f for=da>First answer</label><textarea id=da rows=6 placeholder="Paste the first answer"></textarea></div>
+   <div><label class=f for=dlb>Name of the second answer</label><input type=text id=dlb value="Answer B" maxlength=40><label class=f for=db>Second answer</label><textarea id=db rows=6 placeholder="Paste the second answer"></textarea></div>
+  </div>
+  <label class=f for=dc>Reference text, optional</label><textarea id=dc rows=2 placeholder="A source passage both answers should follow"></textarea>
+  <label class=sw><input type=checkbox id=dus checked><i></i><span>Check claims against Wikipedia</span></label>
+  <button id=drun class=btn onclick="duel()" disabled style="margin-top:20px">Starting up</button><span class=note style="display:inline-block;margin:0 0 0 14px">or press Ctrl+Enter</span>
+ </div>
+ <div id=dres></div>
+</section>
+
+<section id=au class="sec on"><div id=auview><div class=scan style="max-width:380px;margin-top:80px"><b>Loading</b><div style="color:var(--mist);margin-top:4px">Checking your sign-in.</div></div></div></section>
+
+<section id=me class=sec>
+ <h2>Methodology</h2><p class=sub>How the system decides what to flag, and where it can be wrong.</p>
+ <div class=cols>
+  <div class=panel><h3>Detection</h3><p>LettuceDetect, built on ModernBERT, reads the answer next to its source and marks spans the source does not support. A flag is a suspicion, not a verdict.</p></div>
+  <div class=panel><h3>Verification</h3><p>Each sentence becomes a claim. The system looks up every name in the answer on Wikipedia, ranks sentences by relevance, and an NLI model trained on FEVER judges whether they support or contradict the claim.</p></div>
+  <div class=panel><h3>Limits</h3><p>Wikipedia is not authoritative on every subject, and the NLI model can misread wording such as "won" against "shared". Benchmark numbers are historical RAGTruth results. Live examples are synthetic: one number is altered.</p></div>
+ </div>
+</section>
+</main>
+<script>
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function api(p,b,m){const h={};if(b)h['Content-Type']='application/json';if(session&&session.access_token)h.Authorization='Bearer '+session.access_token;
+ const o={method:b?'POST':(m||'GET'),headers:h};if(b)o.body=JSON.stringify(b);let r;
+ try{r=await fetch('/api'+p,o)}catch(e){throw new Error('Cannot reach the server. Check that the app is running, then try again.')}
+ let j=null;try{j=await r.json()}catch(e){}
+ if(!r.ok){if(r.status===401&&CFG.required&&session){session=null;applyLock();renderAccount();if(sb){try{sb.auth.signOut()}catch(e){}}go('au')}const d=j&&j.detail;throw new Error(typeof d==='string'?d:Array.isArray(d)?d.map(x=>x.msg||'Invalid input').join(' '):'Something went wrong. Please try again.')}return j}
+const RAW0=location.hash+(location.search||''),IS_RECOVERY=/type=recovery/.test(RAW0),URL_ERR=(()=>{const m=/error_description=([^&]+)/.exec(RAW0);return m?decodeURIComponent(m[1].replace(/\+/g,' ')):''})();
+let ready=false,lastEx=-1,H=[],S=null,last=null,sb=null,session=null,CFG={auth:false},amode='in',AV={email:'',name:''};
+function go(t){if(CFG.required&&!session&&t!=='au')t='au';document.querySelectorAll('.sec').forEach(s=>s.classList.toggle('on',s.id===t));document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.t===t));
+ location.hash=t;scrollTo(0,0);if(t==='ov'){S&&statusBox(S);recent()}if(t==='hi')hist();if(t==='au')renderAuth()}
+document.querySelectorAll('nav a').forEach(a=>{a.tabIndex=0;a.onclick=()=>go(a.dataset.t);a.onkeydown=e=>{if(e.key==='Enter')go(a.dataset.t)}});
+const src=s=>`<a href="${esc(s.url)}" target=_blank rel=noopener>${esc(s.title)}</a> from ${esc(s.publisher)}`;
+const KC=l=>l.startsWith('INS')?'INS':l, LV=['Low','Medium','High'];
+function statusBox(s){$('status').innerHTML=s.phase==='ready'?'<span class="chip c" style="--c:var(--ok)">Ready</span><span>You can verify an answer now.</span>':
+ s.phase==='error'?'<span class="chip c" style="--c:var(--bad)">Problem</span><span>The system could not start. See the message at the top.</span>':`<span class=spin></span><span>${s.first_run?'Setting up for the first time':'Starting up'}</span>`}
+async function poll(){const b=$('banner');
+ try{S=await api('/model/status');ready=S.phase==='ready';
+  $('dot').className='dot '+(ready?'ok':S.phase==='error'?'bad':'wait');$('dtxt').textContent=ready?'Ready':S.phase==='error'?'Problem':'Starting up';
+  if(ready)b.style.display='none';
+  else if(S.phase==='error'){b.style.display='block';b.className='banner bad';b.innerHTML=`<b>The system could not start.</b> ${S.restart?'Some files are missing. Close the app and start it again, and it will fetch them.':'Check your internet connection and click Retry.'}${S.restart?'':' <button class="btn ghost" style="padding:6px 14px;margin-left:10px" onclick="retry()">Retry</button>'}<details style="margin-top:8px"><summary>Technical details</summary><small>${esc(S.error)}</small></details>`}
+  else{b.style.display='block';b.className='banner';b.innerHTML=`<span class=spin></span>${S.first_run?'Setting up for the first time. The AI models are downloaded once, which can take several minutes. You only wait this one time.':'Starting up. This takes about a minute.'}`}
+  $('run').disabled=!ready;$('run').textContent=ready?'Analyze answer':'Starting up';$('drun').disabled=!ready;$('drun').textContent=ready?'Compare answers':'Starting up';statusBox(S);
+  if(!ready&&S.phase!=='error')setTimeout(poll,2000)
+ }catch(e){b.style.display='block';b.className='banner bad';b.textContent='Cannot reach the server. Start the app, then reload this page.';setTimeout(poll,3000)}}
+async function retry(){try{await api('/model/load',{})}catch(e){}poll()}
+async function example(mode){const lb=$('livebtn');lb.disabled=true;$('exnote').textContent=mode==='live'?'Fetching a random Wikipedia article.':'';
+ try{const e=await api('/example?mode='+mode+'&exclude='+lastEx);if(e.index!==undefined)lastEx=e.index;
+  $('q').value=e.question;$('a').value=e.answer;$('c').value=e.context||'';$('us').checked=e.use_search!==false;$('exnote').textContent=e.note||'';$('res').innerHTML=''}
+ catch(err){$('exnote').textContent=err.message}lb.disabled=false}
+function exportMd(){if(!last)return;const r=last.r,m=r.summary;const t=`# Verification report\n\n**Question:** ${last.q}\n\n**Answer:** ${last.a}\n\n**Review level:** ${m.review_level} (triage aid, not accuracy)\n\n## Claims\n${r.claims.map(c=>`- [${c.label}] ${c.text}${c.flagged?' (flagged by detector)':''}`).join('\n')}\n\n## Sources\n${r.sources.map(s=>`- ${s.title}: ${s.url}`).join('\n')}\n\n## Limitations\n${r.limitations.map(l=>`- ${l}`).join('\n')}\n`;
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/markdown'}));a.download='verification-report.md';a.click()}
+function ansHtml(r,ans){let o='',p=0,k=0;[...r.spans].sort((x,y)=>x.start-y.start).forEach(s=>{if(s.start<p)return;o+=esc(ans.slice(p,s.start))+`<mark style="--i:${k++}" title="Unsupported by the source, confidence ${(+s.confidence).toFixed(2)}">${esc(ans.slice(s.start,s.end))}</mark>`;p=s.end});return o+esc(ans.slice(p))}
+function claimsHtml(r){return `${r.claims.length?`<div class=rail>${r.claims.map(c=>`<div class="claim k-${KC(c.label)}"><span class="chip k-${KC(c.label)}">${esc(c.label.toLowerCase().replace(/^./,x=>x.toUpperCase()))}</span>${c.flagged?'<span class=flag>flagged by the detector</span>':''}<p>${esc(c.text)}</p>${(c.parts&&c.parts.length>1)?`<ul class=parts>${c.parts.map(q=>`<li><span class="chip k-${KC(q.label)}">${esc(q.label.toLowerCase().replace(/^./,x=>x.toUpperCase()))}</span> ${esc(q.text)}</li>`).join('')}</ul>`:''}${c.evidence?`<blockquote>${esc(c.evidence)}${c.source?`<a href="${esc(c.source.url)}" target=_blank rel=noopener>${esc(c.source.title)}</a>`:''}</blockquote>`:''}</div>`).join('')}</div>`:'<div class=empty>No claim-level results for this analysis.</div>'}`}
+function render(r,ans){const o=ansHtml(r,ans);
+ const m=r.summary,li=LV.indexOf(m.review_level),has=r.claims.length>0;
+ const counts=has?`<div class=cnts><div style="--c:var(--ok)"><b>${m.supported}</b>supported</div><div style="--c:var(--bad)"><b>${m.contradicted}</b>contradicted</div><div style="--c:var(--warn)"><b>${m.insufficient}</b>insufficient evidence</div></div>`:`<p class=fine style="margin:0">Claim verification was skipped because no Wikipedia sources were retrieved.</p>`;
+ let h=`<div class="band ${m.review_level}"><div class=lvl><small>Review level</small><strong>${m.review_level}</strong><div class=meter>${LV.map((_,i)=>`<i class="${i<=li?'on':''}"></i>`).join('')}</div></div>
+ <div><div class=statrow>${ringHtml(r)}${counts}</div>${m.priority_claims.length?`<p style="margin:12px 0 4px"><b>Check these first.</b> The detector flagged them and the evidence does not support them.</p><ul class=check>${m.priority_claims.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>`:''}<p class=fine>${esc(m.note)}</p><div class=row style="margin-top:12px"><button class="btn ghost" onclick="exportMd()">Export report</button><button class="btn ghost" onclick="window.print()">Save as PDF</button></div></div></div>
+ <div class=blk><h3>The answer, with ${r.spans.length} flagged ${r.spans.length===1?'span':'spans'}</h3><div class=ans>${o}</div></div>`;
+ h+=`<div class=blk><h3>Claim by claim</h3>${claimsHtml(r)}</div>`;
+ h+=graphHtml(r);
+ h+=`<div class=blk><h3>Sources used</h3>${r.sources.length?`<div class=pills>${r.sources.map(s=>`<a href="${esc(s.url)}" target=_blank rel=noopener>${esc(s.title)}</a>`).join('')}</div>`:'<div class=empty>No sources were retrieved. Only your pasted reference text was used.</div>'}</div>
+ <details class=lim><summary>Limitations of this result</summary>${r.limitations.map(l=>`<p>${esc(l)}</p>`).join('')}</details>`;return h}
+function showErr(box,el,msg){$(box).innerHTML=`<div class="panel err" style="margin-top:20px">${esc(msg)}</div>`;if(el){el.classList.add('invalid');el.focus();el.oninput=()=>el.classList.remove('invalid')}}
+async function analyze(){const q=$('q').value.trim(),a=$('a').value.trim(),c=$('c').value.trim(),us=$('us').checked;
+ if(q.length<3)return showErr('res',$('q'),'Please type the question you asked the AI. It needs at least 3 characters.');
+ if(a.length<5)return showErr('res',$('a'),'Please paste the AI answer you want to check. It needs at least 5 characters.');
+ if(a.length>6000)return showErr('res',$('a'),'The answer is too long. The limit is 6000 characters.');
+ if(!c&&!us)return showErr('res',$('c'),'There is nothing to check the answer against. Turn on Wikipedia checking, or paste reference text.');
+ const b={question:q,answer:a,context:c,use_search:us};$('run').disabled=true;$('res').innerHTML='<div class=scan><b>Reading the answer</b><div style="color:var(--mist);margin-top:4px">Detecting unsupported spans and checking each claim against evidence.</div></div>';
+ try{const r=await api('/analyze',b);last={r,q:b.question,a:b.answer};$('res').innerHTML=render(r,b.answer);animateResult($('res'));$('res').firstElementChild.scrollIntoView({behavior:'smooth',block:'start'})}catch(e){$('res').innerHTML=`<div class="panel err" style="margin-top:26px">${esc(e.message)}</div>`}$('run').disabled=!ready}
+async function ask(){const q=$('aqq').value.trim();if(q.length<3)return showErr('ares',$('aqq'),'Please type a question first. It needs at least 3 characters.');
+ $('ares').innerHTML='<div class=scan>Searching Wikipedia.</div>';
+ try{const r=await api('/ask',{question:q}),conf=r.confident;
+  $('ares').innerHTML=`<div class=panel style="margin-top:20px"><div class=row><span class="chip c" style="--c:var(--${conf?'ok':'warn'})">${conf?'Confident match':'Low confidence'}</span><span class="chip c" style="--c:var(--frost)">${esc(r.type)}</span></div>
+  ${r.summary?`<p style="font:350 20px/1.7 var(--serif);margin:16px 0">${esc(r.summary)}</p>`:'<p style="margin:16px 0">No Wikipedia text answers this. Try naming the person, place or thing, in English.</p>'}
+  ${r.summary&&!conf?'<p class=note>These are the closest passages, but they may not answer your question. Check the sources before relying on them.</p>':''}
+  ${r.evidence.map(e=>`<div class=claim style="--c:var(--frost);padding-bottom:12px"><blockquote style="margin:0">${esc(e.text)}<a href="${esc(e.url)}" target=_blank rel=noopener>${esc(e.title)}</a></blockquote></div>`).join('')}
+  ${r.sources.length?`<h3 style="margin:18px 0 10px;font-size:17px">Articles searched</h3><div class=pills>${r.sources.map(s=>`<a href="${esc(s.url)}" target=_blank rel=noopener>${esc(s.title)}</a>`).join('')}</div>`:''}
+  ${r.error?`<p style="color:#ffb3c2">${esc(r.error)}</p>`:''}</div>`}catch(e){$('ares').innerHTML=`<div class="panel err" style="margin-top:20px">${esc(e.message)}</div>`}}
+const LC={Low:'ok',Medium:'warn',High:'bad'};
+const hitRow=(x,i,extra='')=>`<div class=hit><div><b>${esc(x.question)}</b><small>${x.result.spans.length} flagged ${x.result.spans.length===1?'span':'spans'}, saved ${new Date(x.ts*1000).toLocaleString()}</small></div><div class=row>${x.result.summary?`<span class="chip c" style="--c:var(--${LC[x.result.summary.review_level]})">${x.result.summary.review_level} review level</span>`:''}<button class="btn ghost" onclick="openHist(${i})">View</button>${extra}</div></div>`;
+async function recent(){try{H=await api('/history');$('recent').innerHTML=H.length?H.slice(0,3).map((x,i)=>hitRow(x,i)).join(''):'<div class=empty>Nothing here yet. Run your first analysis and it will appear here.</div>'}catch(e){$('recent').innerHTML=`<div class="empty">${esc(e.message)}</div>`}}
+async function hist(){$('hnote').innerHTML=session?'Saved to your account. Only you can see these.':`You are using the app as a guest, so this history stays on this computer. <button class=linkb onclick="go('au')">Sign in</button> to keep it with your account.`;try{H=await api('/history');$('hres').innerHTML=H.length?`<div class=row style="margin-bottom:14px"><button class="btn dan" onclick="clearAll()">Clear all history</button></div><div class=recent>${H.map((x,i)=>hitRow(x,i,`<button class="btn dan" onclick="delHist(${x.id})">Delete</button>`)).join('')}</div>`:'<div class=empty>No saved analyses yet.<div style="margin-top:12px"><button class=btn onclick="go(\'ex\')">Verify an answer</button></div></div>'}catch(e){$('hres').innerHTML=`<div class="panel err">${esc(e.message)}</div>`}}
+function openHist(i){const x=H[i];$('q').value=x.question;$('a').value=x.answer;$('c').value='';last={r:x.result,q:x.question,a:x.answer};go('ex');$('exnote').textContent='Saved analysis from '+new Date(x.ts*1000).toLocaleString();$('res').innerHTML=render(x.result,x.answer);animateResult($('res'))}
+async function delHist(id){await api('/history/'+id,null,'DELETE');hist()}
+async function clearAll(){if(!confirm('Delete all saved analyses? This cannot be undone.'))return;await api('/history',null,'DELETE');hist()}
+let lastDu=-1,DU={a:'',b:''};
+async function duelExample(){try{const e=await api('/example?mode=duel&exclude='+lastDu);lastDu=e.index;$('dq').value=e.question;$('da').value=e.answer_a;$('db').value=e.answer_b;$('dla').value=e.label_a;$('dlb').value=e.label_b;$('dc').value='';$('dus').checked=true;$('dres').innerHTML=`<p class=note>${esc(e.note)}</p>`}catch(err){$('dres').innerHTML=`<div class="panel err" style="margin-top:20px">${esc(err.message)}</div>`}}
+function duelHtml(r){const d=r.duel,L=r.labels;
+ const col=(k,i)=>{const m=d[k],x=r[k],win=d.winner===k;return `<div class="duelcol${win?' win':''}"><div class=row style="justify-content:space-between"><h3 style="margin:0">${esc(L[i])}</h3>${win?'<span class="chip c" style="--c:var(--ok)">Fewer problems</span>':''}</div>
+  <div class=big>${m.problems}<small>problem ${m.problems===1?'claim':'claims'}</small></div>
+  <p class=fine>${m.claims?`${m.supported} supported, ${m.contradicted} contradicted, ${m.insufficient} insufficient evidence.`:'No claim-level check was possible.'} The detector flagged ${m.flagged_pct}% of the text.</p>
+  <div class=ans style="font-size:18px">${ansHtml(x,DU[k])}</div><h3 style="margin:20px 0 10px;font-size:17px">Claims</h3>${claimsHtml(x)}</div>`};
+ return `<div class="band ${d.winner==='tie'?'Medium':'Low'}" style="grid-template-columns:1fr"><div><small style="color:var(--mist)">Result</small><strong style="font:400 34px/1.15 var(--serif);display:block;margin:4px 0 10px;color:var(--c)">${esc(d.headline)}</strong>${d.reasons.length?`<ul class=check>${d.reasons.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}<p class=fine>${esc(d.note)}</p></div></div>
+ <div class=duelgrid style="margin-top:22px">${col('a',0)}${col('b',1)}</div>
+ <div class=blk><h3>Shared evidence</h3>${r.a.sources.length?`<div class=pills>${r.a.sources.map(s=>`<a href="${esc(s.url)}" target=_blank rel=noopener>${esc(s.title)}</a>`).join('')}</div>`:'<div class=empty>Only your pasted reference text was used.</div>'}</div>`}
+async function duel(){const q=$('dq').value.trim(),x=$('da').value.trim(),y=$('db').value.trim(),c=$('dc').value.trim(),us=$('dus').checked;
+ if(q.length<3)return showErr('dres',$('dq'),'Please type the question both chatbots answered. It needs at least 3 characters.');
+ if(x.length<5)return showErr('dres',$('da'),'Please paste the first answer. It needs at least 5 characters.');
+ if(y.length<5)return showErr('dres',$('db'),'Please paste the second answer. It needs at least 5 characters.');
+ if(!c&&!us)return showErr('dres',$('dc'),'There is nothing to check the answers against. Turn on Wikipedia checking, or paste reference text.');
+ const b={question:q,answer_a:x,answer_b:y,label_a:$('dla').value,label_b:$('dlb').value,context:c,use_search:us};
+ DU={a:b.answer_a,b:b.answer_b};$('drun').disabled=true;$('dres').innerHTML='<div class=scan><b>Checking both answers</b><div style="color:var(--mist);margin-top:4px">Both answers are tested against the same evidence.</div></div>';
+ try{$('dres').innerHTML=duelHtml(await api('/compare',b))}catch(e){$('dres').innerHTML=`<div class="panel err" style="margin-top:26px">${esc(e.message)}</div>`}$('drun').disabled=!ready}
+
+const GSVG='<svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.5-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.9 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>';
+function ringHtml(r){const n=(r.claims||[]).length;if(!n)return '';const pct=Math.round(100*r.summary.supported/n),c=pct>=80?'var(--ok)':pct>=50?'var(--warn)':'var(--bad)';
+ return `<div class=ringbox><svg class=ring viewBox="0 0 120 120" aria-hidden="true"><circle class=rt cx=60 cy=60 r=52 /><circle class=rv cx=60 cy=60 r=52 data-pct="${pct}" style="--c:${c}" /></svg><div class=rnum><b class=cnt data-n="${pct}" data-suf="%">0%</b><small>of claims supported</small></div></div>`}
+function animateResult(root){if(!root||!root.querySelectorAll)return;
+ root.querySelectorAll('.rv').forEach(c=>{const p=+(c.dataset.pct||0);requestAnimationFrame(()=>{c.style.strokeDashoffset=327*(1-p/100)})});
+ root.querySelectorAll('.cnt').forEach(el=>{const n=+el.dataset.n,suf=el.dataset.suf||'',t0=performance.now();const tick=t=>{const k=Math.min(1,(t-t0)/1100);el.textContent=Math.round(n*(1-Math.pow(1-k,3)))+suf;if(k<1)requestAnimationFrame(tick)};requestAnimationFrame(tick)})}
+function trunc(t,n){t=String(t||'');return t.length>n?t.slice(0,n-1)+'\u2026':t}
+function gHi(i){document.querySelectorAll('.ge').forEach(e=>e.classList.toggle('dim',i>=0&&+e.dataset.i!==i))}
+function graphHtml(r){const cl=r.claims||[];if(!cl.length)return '';
+ const titles=[...new Set(cl.map(c=>c.source&&c.source.title).filter(Boolean))],rows=Math.max(cl.length,titles.length),W=780,H=rows*56+24,cw=330,sw=250;
+ const col={SUPPORTED:'#4fe3c1',CONTRADICTED:'#ff6b88','INSUFFICIENT EVIDENCE':'#ffc266'};
+ const cy=i=>24+i*56+(rows-cl.length)*28,sy=i=>24+i*56+(rows-titles.length)*28;
+ let g=`<svg class=gsvg viewBox="0 0 ${W} ${H}" role=img aria-label="Which source each claim was checked against">`;
+ cl.forEach((c,i)=>{const t=c.source?titles.indexOf(c.source.title):-1;if(t<0)return;const x1=cw+10,y1=cy(i)+20,x2=W-sw-10,y2=sy(t)+20;
+  g+=`<path class=ge data-i="${i}" style="--c:${col[c.label]||'#9aa1c9'}" d="M${x1} ${y1} C${x1+130} ${y1},${x2-130} ${y2},${x2} ${y2}" />`});
+ cl.forEach((c,i)=>{const k=col[c.label]||'#9aa1c9';g+=`<g class=gc style="--c:${k}" onmouseover="gHi(${i})" onmouseout="gHi(-1)"><rect class=gbox x=10 y=${cy(i)} width=${cw} height=40 rx=10 /><rect x=10 y=${cy(i)} width=5 height=40 rx=2 style="fill:${k};stroke:none" /><text x=26 y=${cy(i)+25}>${esc(trunc(c.text,40))}</text></g>`});
+ titles.forEach((t,i)=>{g+=`<g class=gs><rect class=gbox x=${W-sw-10} y=${sy(i)} width=${sw} height=40 rx=10 /><text x=${W-sw+6} y=${sy(i)+25}>${esc(trunc(t,32))}</text></g>`});
+ return `<div class=blk><h3>Evidence map</h3><p class=sub style="margin-bottom:12px">Each line joins a claim to the article its evidence came from. Hover a claim to follow its line. Claims with no line had no usable evidence.</p><div class=panel style="padding:14px">${g}</svg></div></div>`}
+
+function who(){const u=session&&session.user;if(!u)return null;const m=u.user_metadata||{},name=m.full_name||m.name||(u.email||'').split('@')[0]||'Account';return{name,email:u.email||'',photo:m.avatar_url||m.picture||'',initial:(name[0]||'?').toUpperCase()}}
+function renderAccount(){const w=who(),a=$('acct');a.innerHTML=w?`<span class=av>${w.photo?`<img src="${esc(w.photo)}" alt="" referrerpolicy=no-referrer>`:esc(w.initial)}</span><span><b>${esc(w.name)}</b><small>Signed in</small></span>`:'<span class=av>?</span><span><b>Guest</b><small>Sign in to save history</small></span>'}
+function friendlyAuth(m){m=String(m||'');const t=m.toLowerCase();
+ return t.includes('invalid login')?'Wrong email or password.':t.includes('expired')||t.includes('otp')?'That link has expired or was already used. Request a new one with Forgot your password.':t.includes('already registered')||t.includes('already exists')?'An account with this email already exists. Try signing in.':t.includes('not confirmed')?'Please confirm your email first. Check your inbox for the link.':t.includes('provider is not enabled')||t.includes('unsupported provider')?'Google sign-in is not enabled in your Supabase project yet. See SUPABASE_SETUP.md.':t.includes('rate limit')||t.includes('too many')?'Too many attempts. Please wait a minute and try again.':t.includes('password should')||t.includes('weak')?'Choose a stronger password with at least 6 characters.':t.includes('network')||t.includes('fetch')?'Cannot reach the sign-in service. Check your internet connection.':m||'Something went wrong. Please try again.'}
+function amsg(msg,bad,el){const m=document.getElementById('amsg');if(m){m.textContent=msg;m.className='amsg '+(bad?'err':'ok')}if(el){el.classList.add('invalid');if(el.focus)el.focus();el.oninput=()=>el.classList.remove('invalid')}return null}
+function eyeToggle(){const i=$('apass');i.type=i.type==='password'?'text':'password';$('aeye').textContent=i.type==='password'?'Show':'Hide'}
+function authMode(m){const g=id=>{const e=document.getElementById(id);return e?e.value:''};AV={email:g('aemail'),name:g('aname')};amode=m;renderAuth()}
+function locked(){return !!(CFG.required&&!session)}
+function applyLock(){document.body.classList.toggle('locked',locked())}
+function base(){return String(CFG.public_url||location.origin).replace(/\/+$/,'')+'/'}
+function afterAuth(s){session=s;renderAccount();applyLock();renderAuth();go('ov')}
+function renderAuth(){const root=$('auview'),w=who(),lk=locked();
+ const brand=lk?'<div class=authbrand><span class=logo><svg class=i viewBox="0 0 24 24" style="width:24px;height:24px;stroke-width:2"><path d="M12 3 4 6v6c0 4.5 3.2 8 8 9 4.8-1 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg></span><div><b>Hallucination</b><em>Detection &amp; Verification System</em></div></div>':'';
+ if(CFG.failed){root.innerHTML=brand+'<div class=panel style="max-width:680px"><h3>Cannot reach the server</h3><p>Start the app, then reload this page.</p><div class=row><button class=btn onclick="location.reload()">Reload</button></div></div>';return}
+ if(CFG.libfail){root.innerHTML=brand+'<div class=panel style="max-width:680px"><h3>The sign-in service could not load</h3><p>Check your internet connection, then reload this page.</p><div class=row><button class=btn onclick="location.reload()">Reload</button></div></div>';return}
+ if(!CFG.auth){root.innerHTML='<div class=panel style="max-width:680px"><h3>Accounts are not set up yet</h3><p>The app works fully without them. To switch on sign up, sign in and Google login, add your Supabase details to the <code>.env</code> file and restart the app. The steps are in <b>SUPABASE_SETUP.md</b>.</p><div class=row><button class=btn onclick="go(\'ex\')">Start verifying</button></div></div>';return}
+ if(w&&amode!=='reset'){root.innerHTML=`<div class=panel style="max-width:560px"><div class=row style="flex-wrap:nowrap;gap:16px"><span class=av style="width:68px;height:68px;font-size:28px">${w.photo?`<img src="${esc(w.photo)}" alt="" referrerpolicy=no-referrer>`:esc(w.initial)}</span><div style="min-width:0"><h3 style="margin:0">${esc(w.name)}</h3><div style="color:var(--mist);overflow:hidden;text-overflow:ellipsis">${esc(w.email)}</div></div></div><p style="margin:18px 0 6px">Your analyses are saved to your account. Only you can see them, on any device.</p><div class=row><button class=btn onclick="go('hi')">Open my history</button><button class="btn ghost" onclick="signOut()">Sign out</button></div></div>`;return}
+ const reset=amode==='reset',up=amode==='up';
+ root.innerHTML=brand+`<div class=authwrap><div class=authart><h2>${reset?'Choose a new password':CFG.required?'Sign in to start verifying':'Keep every check you run'}</h2><p style="color:#c3c8e8;max-width:34ch">${reset?'Pick one you have not used before.':'A free account saves your history and opens it on any device.'}</p><ul><li>History that follows you</li><li>Compare chatbots with Answer Duel</li><li>Private to you, protected by row-level security</li></ul><div class=orb></div></div>
+ <div class=authcard>${reset?'':`<div class=tabs><button class="tab${up?'':' on'}" onclick="authMode('in')">Sign in</button><button class="tab${up?' on':''}" onclick="authMode('up')">Create account</button></div><button class=gbtn onclick="google()">${GSVG}Continue with Google</button><div class=or>or use your email</div>`}
+ ${up?`<div><label class=f for=aname style="margin-top:0">Your name</label><input type=text id=aname autocomplete=name value="${esc(AV.name)}"></div>`:''}
+ ${reset?'':`<div><label class=f for=aemail style="margin-top:0">Email</label><input type=text id=aemail autocomplete=email inputmode=email value="${esc(AV.email)}" onkeydown="if(event.key==='Enter')doAuth()"></div>`}
+ <div><label class=f for=apass style="margin-top:0">${reset?'New password':'Password'}</label><div class=pw><input type=password id=apass autocomplete="${up||reset?'new-password':'current-password'}" onkeydown="if(event.key==='Enter')doAuth()"><button type=button class=eye id=aeye onclick="eyeToggle()">Show</button></div></div>
+ <div id=amsg class=amsg role=status></div>
+ <button id=abtn class=btn onclick="doAuth()" style="margin-top:0">${reset?'Save new password':up?'Create account':'Sign in'}</button>
+ ${amode==='in'?'<button class=linkb onclick="forgot()" style="align-self:flex-start">Forgot your password?</button>':''}
+ ${CFG.required?'':'<div class=note style="margin:6px 0 0">You can also <button class=linkb onclick="go(\'ex\')">continue as a guest</button>. Guest history stays on this computer.</div>'}</div></div>`}
+const EMAIL_RE=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+async function doAuth(){const ee=document.getElementById('aemail'),pe=document.getElementById('apass'),ne=document.getElementById('aname');
+ const email=((ee&&ee.value)||'').trim(),pw=(pe&&pe.value)||'',name=((ne&&ne.value)||'').trim();
+ if(amode!=='reset'&&!EMAIL_RE.test(email))return amsg('Please enter a valid email address.',1,ee);
+ if(pw.length<6)return amsg('Your password needs at least 6 characters.',1,pe);
+ if(!sb)return amsg('Sign in is not set up yet. See SUPABASE_SETUP.md.',1);
+ const btn=document.getElementById('abtn');btn.disabled=true;amsg('One moment...',0);
+ try{
+  if(amode==='reset'){const {data,error}=await sb.auth.updateUser({password:pw});if(error)throw error;amode='in';const g=await sb.auth.getSession();afterAuth(g.data.session)}
+  else if(amode==='in'){const {data,error}=await sb.auth.signInWithPassword({email,password:pw});if(error)throw error;afterAuth(data.session)}
+  else{const {data,error}=await sb.auth.signUp({email,password:pw,options:{data:{full_name:name},emailRedirectTo:base()}});if(error)throw error;
+   if(data.user&&data.user.identities&&data.user.identities.length===0)amsg('An account with this email already exists. Try signing in.',1);
+   else if(data.session)afterAuth(data.session);else amsg('Account created. Check your email and click the confirmation link, then sign in.',0)}
+ }catch(e){amsg(friendlyAuth(e&&e.message),1)}
+ const b2=document.getElementById('abtn');if(b2)b2.disabled=false}
+async function google(){if(!sb)return amsg('Sign in is not set up yet. See SUPABASE_SETUP.md.',1);
+ try{const {error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:base()}});if(error)throw error}catch(e){amsg(friendlyAuth(e&&e.message),1)}}
+async function forgot(){const ee=document.getElementById('aemail'),email=((ee&&ee.value)||'').trim();
+ if(!EMAIL_RE.test(email))return amsg('Type your email above first, then click this again.',1,ee);
+ if(!sb)return amsg('Sign in is not set up yet. See SUPABASE_SETUP.md.',1);
+ try{const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:base()});if(error)throw error;
+  amsg('If that email has an account, a reset link is on its way.'+(/localhost|127\.0\.0\.1/.test(base())?' Note: the app is running on your own computer, so that link will only open here. Deploy the app to open it on a phone.':''),0)}catch(e){amsg(friendlyAuth(e&&e.message),1)}}
+async function signOut(){if(sb){try{await sb.auth.signOut()}catch(e){}}session=null;renderAccount();applyLock();renderAuth();go(CFG.required?'au':'ov')}
+function refreshAuthViews(ev){renderAccount();applyLock();renderAuth();const t=(location.hash||'').slice(1);
+ if(ev==='SIGNED_OUT')go(CFG.required?'au':'ov');
+ else if(ev==='SIGNED_IN'&&amode!=='reset'&&(t==='au'||!t))go('ov');
+ else if(t==='hi')hist();else if(t==='ov')recent()}
+async function initAuth(){try{CFG=await api('/config')}catch(e){CFG={auth:false,failed:true}}
+ if(CFG.auth){
+  if(typeof window!=='undefined'&&window.supabase&&window.supabase.createClient){
+   try{sb=window.supabase.createClient(CFG.supabase_url,CFG.supabase_anon_key,{auth:{flowType:'implicit',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+    sb.auth.onAuthStateChange((ev,s)=>{session=s;if(ev==='PASSWORD_RECOVERY'){amode='reset';renderAccount();applyLock();renderAuth();go('au')}else if(ev!=='INITIAL_SESSION'&&ev!=='TOKEN_REFRESHED')refreshAuthViews(ev)});
+    const {data}=await sb.auth.getSession();session=data.session}
+   catch(e){sb=null;CFG.libfail=true}
+  }else CFG.libfail=true
+ }
+ applyLock();renderAccount();renderAuth()}
+document.addEventListener('pointermove',e=>{const t=e.target&&e.target.closest&&e.target.closest('.panel,.duelcol,.hit');if(t){const r=t.getBoundingClientRect();t.style.setProperty('--mx',(e.clientX-r.left)+'px');t.style.setProperty('--my',(e.clientY-r.top)+'px')}});
+document.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.key!=='Enter')return;const t=(location.hash||'').slice(1);if(t==='ex'&&ready)analyze();else if(t==='du'&&ready)duel()});
+(()=>{const c=$('bg'),x=c.getContext('2d'),RM=matchMedia('(prefers-reduced-motion:reduce)').matches;let W,H2,N=[],f=0,id;
+ function init(){const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H2=innerHeight;c.width=W*d;c.height=H2*d;c.style.width=W+'px';c.style.height=H2+'px';x.setTransform(d,0,0,d,0,0);
+  N=Array.from({length:Math.min(80,Math.round(W*H2/20000))},()=>({x:Math.random()*W,y:Math.random()*H2,vx:(Math.random()-.5)*.28,vy:(Math.random()-.5)*.28,r:1.4+Math.random()*1.6,s:0,t:0}))}
+ function step(){x.clearRect(0,0,W,H2);f++;
+  if(f%70===0){const n=N[Math.random()*N.length|0];if(n&&!n.s){n.s=1;n.t=0}}
+  for(const a of N){if(!RM){a.x+=a.vx;a.y+=a.vy;if(a.x<0||a.x>W)a.vx*=-1;if(a.y<0||a.y>H2)a.vy*=-1}
+   if(a.s){a.t++;if(a.s===1&&a.t>110){a.s=2;a.t=0}else if(a.s===2&&a.t>70)a.s=0}}
+  for(let i=0;i<N.length;i++){const a=N[i];for(let j=i+1;j<N.length;j++){const b=N[j],dx=a.x-b.x,dy=a.y-b.y,d=dx*dx+dy*dy;
+   if(d<16900){const al=(1-d/16900)*.32;x.strokeStyle=(a.s===1||b.s===1)?`rgba(255,107,136,${al*1.7})`:(a.s===2||b.s===2)?`rgba(79,227,193,${al*1.7})`:`rgba(143,140,255,${al})`;x.lineWidth=1;x.beginPath();x.moveTo(a.x,a.y);x.lineTo(b.x,b.y);x.stroke()}}}
+  for(const a of N){let col='rgba(165,172,255,.75)',r=a.r;
+   if(a.s===1){const p=.5+.5*Math.sin(a.t*.35);col='rgba(255,107,136,.95)';r=a.r+2+p*2;x.fillStyle=`rgba(255,107,136,${.12+.14*p})`;x.beginPath();x.arc(a.x,a.y,r*3,0,7);x.fill()}
+   else if(a.s===2){col='rgba(79,227,193,.95)';x.strokeStyle=`rgba(79,227,193,${1-a.t/70})`;x.lineWidth=1.5;x.beginPath();x.arc(a.x,a.y,a.r+a.t*.45,0,7);x.stroke();r=a.r+1.5}
+   x.fillStyle=col;x.beginPath();x.arc(a.x,a.y,r,0,7);x.fill()}
+  if(!RM&&!document.hidden)id=requestAnimationFrame(step)}
+ init();step();addEventListener('resize',()=>{init();if(RM)step()});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!RM){cancelAnimationFrame(id);id=requestAnimationFrame(step)}})})();
+const SECS=['ov','ex','aq','hi','du','au','me'],h0=location.hash.slice(1);
+(async()=>{poll();await initAuth();
+ if(IS_RECOVERY&&session){amode='reset';renderAuth();go('au')}
+ else go(locked()?'au':SECS.includes(h0)?h0:'ov');
+ if(URL_ERR)amsg(friendlyAuth(URL_ERR),1)})();
+</script></body></html>

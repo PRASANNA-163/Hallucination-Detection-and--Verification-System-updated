@@ -1,0 +1,12 @@
+fastapi
+uvicorn[standard]
+pydantic
+httpx
+numpy
+torch
+transformers
+sentencepiece
+protobuf
+lettucedetect
+snowballstemmer
+nltk

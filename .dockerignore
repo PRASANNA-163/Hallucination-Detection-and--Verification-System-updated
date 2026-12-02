@@ -1,0 +1,12 @@
+.git
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.env
+**/*.db
+**/.models_ready
+**/.wikicache.json
+**/benchmark_report.md
+*.zip
+halluc_new
+halluc_deploy
